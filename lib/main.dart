@@ -12,6 +12,7 @@ import 'src/data/datasources/product_remote_data_source.dart';
 import 'src/data/repositories/product_repository_impl.dart';
 import 'src/domain/usecases/get_products.dart';
 import 'src/presentation/blocs/product/product_bloc.dart';
+import 'src/presentation/blocs/product/product_event.dart';
 import 'src/presentation/blocs/product/product_state.dart';
 import 'src/presentation/blocs/theme/theme_cubit.dart';
 import 'src/presentation/blocs/cart/cart_bloc.dart';
@@ -157,7 +158,7 @@ class MyApp extends StatelessWidget {
 
     return MultiBlocProvider(
       providers: [
-        BlocProvider<ProductBloc>(create: (_) => productBloc),
+        BlocProvider<ProductBloc>(create: (_) => productBloc..add(LoadProducts())),
         BlocProvider<CartBloc>(create: (_) => cartBloc..add(LoadCart())),
         BlocProvider<OrdersBloc>(create: (_) => ordersBloc),
         BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
