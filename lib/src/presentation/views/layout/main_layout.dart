@@ -28,24 +28,6 @@ class _MainLayoutState extends State<MainLayoutPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('QuickCart'),
-        actions: [
-          PopupMenuButton<String>(
-            onSelected: (v) {
-              if (v == 'reset') {
-                // Dispatch reset stock and clear orders
-                context.read<ProductBloc>().add(ResetStock());
-                context.read<OrdersBloc>().add(ClearOrders());
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Orders cleared and stock reset')));
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'reset', child: Text('Reset stock & clear orders')),
-            ],
-          )
-        ],
-      ),
       body: IndexedStack(
         index: _currentIndex,
         children: const [

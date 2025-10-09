@@ -19,7 +19,6 @@ import 'src/presentation/blocs/cart/cart_bloc.dart';
 import 'src/presentation/blocs/cart/cart_event.dart';
 import 'src/presentation/blocs/orders/orders_bloc.dart';
 import 'src/presentation/views/layout/main_layout.dart';
-import 'src/core/notification_service.dart';
 
 /// Main entry point of the application.
 /// 
@@ -41,9 +40,6 @@ void main() async {
   final remote = ProductRemoteDataSourceImpl(dio);
   final repo = ProductRepositoryImpl(remote);
   final getProducts = GetProducts(repo);
-
-  // Initialize notifications
-  await NotificationService.instance.init();
 
   runApp(MyApp(
     getProducts: getProducts, 

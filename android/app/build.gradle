@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.example.quick_cart"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 35
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

@@ -5,7 +5,7 @@ import '../../blocs/theme/theme_cubit.dart';
 /// SettingsPage provides user preferences for the app. Currently it
 /// exposes a Theme selector (Light / Dark / System) via a popup menu.
 /// This page is intentionally simple and can be extended with more
-/// settings (notifications, account, privacy, etc.).
+/// settings (account, privacy, etc.).
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 

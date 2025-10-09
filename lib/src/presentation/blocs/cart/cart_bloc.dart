@@ -4,7 +4,6 @@ import 'cart_event.dart';
 import 'cart_state.dart';
 import '../../../data/models/cart_item_model.dart';
 import '../../../data/models/order_model.dart';
-import '../../../core/notification_service.dart';
 
 class CartBloc extends Bloc<CartEvent, CartState> {
   final Box<CartItemModel> cartBox;
@@ -113,8 +112,6 @@ class CartBloc extends Bloc<CartEvent, CartState> {
     }
 
     await cartBox.clear();
-    // Show a local notification to inform the user
-    await NotificationService.instance.showOrderPlacedNotification(order.id, order.total);
     emit(CartOrderPlaced('Order placed successfully'));
   }
 
