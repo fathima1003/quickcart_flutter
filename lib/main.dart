@@ -1,125 +1,177 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:dio/dio.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+// auto_route is available but not required in this file; avoid unused import
+// import 'package:auto_route/auto_route.dart';
 
-void main() {
-  runApp(const MyApp());
+import 'src/data/models/product_model.dart';
+import 'src/data/models/cart_item_model.dart';
+import 'src/data/models/order_model.dart';
+import 'src/data/datasources/product_remote_data_source.dart';
+import 'src/data/repositories/product_repository_impl.dart';
+import 'src/domain/usecases/get_products.dart';
+import 'src/presentation/blocs/product/product_bloc.dart';
+import 'src/presentation/blocs/product/product_state.dart';
+import 'src/presentation/blocs/theme/theme_cubit.dart';
+import 'src/presentation/blocs/cart/cart_bloc.dart';
+import 'src/presentation/blocs/cart/cart_event.dart';
+import 'src/presentation/blocs/orders/orders_bloc.dart';
+import 'src/presentation/views/layout/main_layout.dart';
+import 'src/core/notification_service.dart';
+
+/// Main entry point of the application.
+/// 
+/// Initializes Hive database, sets up dependency injection,
+/// and starts the Flutter application with auto_route navigation.
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // Initialize Hive for local storage
+  await Hive.initFlutter();
+  Hive.registerAdapter(ProductModelAdapter());
+  Hive.registerAdapter(CartItemModelAdapter());
+  Hive.registerAdapter(OrderModelAdapter());
+  final cartBox = await Hive.openBox<CartItemModel>('cartBox');
+  final orderBox = await Hive.openBox<OrderModel>('orderBox');
+
+  // Set up dependency injection
+  final dio = Dio();
+  final remote = ProductRemoteDataSourceImpl(dio);
+  final repo = ProductRepositoryImpl(remote);
+  final getProducts = GetProducts(repo);
+
+  // Initialize notifications
+  await NotificationService.instance.init();
+
+  runApp(MyApp(
+    getProducts: getProducts, 
+    cartBox: cartBox, 
+    orderBox: orderBox,
+  ));
 }
 
+/// Main application widget.
+/// 
+/// Sets up the app with BLoC providers and auto_route navigation.
+/// This widget is responsible for dependency injection and global
+/// state management setup.
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  /// Use case for fetching products.
+  final GetProducts getProducts;
+  
+  /// Hive box for storing cart items locally.
+  final Box<CartItemModel> cartBox;
+  
+  /// Hive box for storing orders locally.
+  final Box<OrderModel> orderBox;
 
-  // This widget is the root of your application.
+  /// Creates a new [MyApp] instance.
+  /// 
+  /// All parameters are required for dependency injection.
+  const MyApp({
+    super.key, 
+    required this.getProducts, 
+    required this.cartBox, 
+    required this.orderBox,
+  });
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: true,
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+    // Initialize BLoCs
+    final productBloc = ProductBloc(getProducts);
+    final cartBloc = CartBloc(
+      cartBox: cartBox,
+      orderBox: orderBox,
+      onStockChange: (id, delta) {
+        productBloc.updateStock(id, delta);
+      },
+      // Query current stock from productBloc's state when available.
+      getStock: (productId) {
+        final state = productBloc.state;
+        if (state is ProductLoaded) {
+          final match = state.products.where((p) => p.id == productId);
+          if (match.isNotEmpty) return match.first.stock;
+        }
+        return null;
+      },
     );
-  }
-}
+    final ordersBloc = OrdersBloc(orderBox);
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+  const seed = Colors.teal;
+  final colorScheme = ColorScheme.fromSeed(seedColor: seed);
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
+    final theme = ThemeData.light(useMaterial3: true).copyWith(
+      colorScheme: colorScheme,
+      visualDensity: VisualDensity.adaptivePlatformDensity,
+      scaffoldBackgroundColor: colorScheme.surface,
+      appBarTheme: AppBarTheme(
+        backgroundColor: colorScheme.primary,
+        foregroundColor: colorScheme.onPrimary,
+        elevation: 2,
+        centerTitle: true,
+        titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: colorScheme.onPrimary),
       ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            const Text(
-              'You have pushed the button this many times:',
-            ),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: colorScheme.surface,
+        selectedItemColor: colorScheme.primary,
+        unselectedItemColor: colorScheme.onSurface.withOpacity(0.6),
+        showUnselectedLabels: true,
+        elevation: 8,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: colorScheme.primary,
+          foregroundColor: colorScheme.onPrimary,
+          elevation: 4,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ), // This trailing comma makes auto-formatting nicer for build methods.
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: colorScheme.primary),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.06),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+      ),
+      cardTheme: CardTheme(
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: Colors.grey[900],
+        contentTextStyle: const TextStyle(color: Colors.white),
+        behavior: SnackBarBehavior.floating,
+      ),
+      dialogTheme: DialogTheme(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: colorScheme.secondary,
+        foregroundColor: colorScheme.onSecondary,
+      ),
+      cardColor: colorScheme.surface,
+    );
+
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<ProductBloc>(create: (_) => productBloc),
+        BlocProvider<CartBloc>(create: (_) => cartBloc..add(LoadCart())),
+        BlocProvider<OrdersBloc>(create: (_) => ordersBloc),
+        BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
+      ],
+      child: BlocBuilder<ThemeCubit, ThemeMode>(builder: (context, mode) {
+        return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'QuickCart',
+        theme: theme,
+  darkTheme: ThemeData.dark(useMaterial3: true),
+        themeMode: mode,
+        home: const MainLayoutPage(),
+        );
+      }),
     );
   }
 }
